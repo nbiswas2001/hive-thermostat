@@ -1,0 +1,29 @@
+# Secrets. The app keeps its sign-in in Windows Credential Manager, not in
+# files; these are here in case one is ever created.
+.env
+.env.*
+**/.streamlit/secrets.toml
+secrets.*
+credentials*
+*token*.json
+session*.json
+*.pem
+*.key
+
+# Logs and captured API responses (may hold account or home details)
+*.log
+logs/
+captures/
+
+# Your schedules (home details)
+plans.json
+plans.tmp
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

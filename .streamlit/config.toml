@@ -1,0 +1,9 @@
+[server]
+address = "localhost" # app.py refuses to run on any other address
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer" # hides the Deploy button
+showErrorDetails = "type" # no messages or tracebacks in the page

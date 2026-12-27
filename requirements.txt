@@ -1,0 +1,9 @@
+# Pinned exactly: hive_client.py replaces one of this library's internals.
+pyhive-integration==1.0.11
+boto3
+keyring
+requests
+streamlit>=1.69
+
+# Tests
+pytest
