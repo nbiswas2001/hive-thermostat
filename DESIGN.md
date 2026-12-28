@@ -1,6 +1,6 @@
 # Hive thermostat app: design
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## Requirements
 
@@ -24,6 +24,7 @@ Last updated: 2026-12-27
 | R16 | Saving only saves in the app. One "Send to Hive" button, next to Refresh, sends everything (user, 2026-12-27) | Built; not yet confirmed on real thermostats |
 | R17 | Warn when All is saved (user, 2026-12-27) | Built |
 | R18 | All and every room have a button to cancel unsaved changes (user, 2026-12-27) | Built |
+| R19 | A heating period can easily be added in the middle of the day, not only at the end (user, 2026-12-28) | Built |
 
 ## Structure
 
@@ -60,6 +61,9 @@ Last updated: 2026-12-27
   periods (from, to, temperature) and the temperature outside them. "Save" stores
   them in the app only. Choosing the main thermostat shows its schedule, as it will be once
   everything is sent, without any way to edit it.
+- **Adding a period:** an "Add between 08:00 and 17:00" button sits between two periods, and
+  one such as "Add between 00:00 and 06:00" before the first, where there is room. The last button, such as "Add between 22:00 and 00:00", adds one after the last
+  period. It says "Add heating period" if there are no periods, or no room after the last.
 - **All** (first on the Schedules screen) has the same editor. Saving it copies its schedules to
   every room's saved schedule. It first asks for
   confirmation. All also lists the rooms that now differ from it, and can turn Holiday on or off
@@ -122,6 +126,7 @@ Numbers are not reused; D22 and D26 were about groups, which were removed.
 | D39 | Holiday switches are saved like other schedule changes, and take effect in Hive only when sent | One rule for everything on the Schedules screen (R16) |
 | D40 | Send to Hive sends saved schedules only, not unsaved edits | The editor says when there are unsaved changes |
 | D41 | The warning for All is a confirmation naming the rooms, shown before anything is saved | It can still be cancelled, and saving All can't be undone (R17). All's holiday switch doesn't ask, as it overwrites no schedules |
+| D42 | A period added between two others, or before the first, is centred in the gap, lasts up to 2 hours (at most a third of the gap) and copies the temperature of the one before (or of the first). No button for gaps under 45 minutes | Valid straight away, and in time order; only the times may need adjusting (R19) |
 
 ## Known limitations
 

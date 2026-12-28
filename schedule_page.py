@@ -47,6 +47,7 @@ from schedules import (
 
 SETTLE_S = 1
 LOW, HIGH = 5.0, 32.0
+MIN_GAP = 45  # minutes needed between two periods to offer adding one there
 KIND_LABELS = {
     "weekday": "Weekday (Mon–Fri)",
     "weekend": "Weekend (Sat–Sun)",
@@ -94,11 +95,31 @@ def _periods(rows: list[dict]) -> list[Period]:
     )
 
 
+def _last_end(rows: list[dict]) -> int:
+    return max((p.end for p in _periods(rows)), default=6 * 60)
+
+
 def _add_row(rows: list[dict]) -> None:
-    last_end = max((p.end for p in _periods(rows)), default=6 * 60)
+    """Add a period an hour after the last one, or sooner if the day is nearly over."""
+    last_end = _last_end(rows)
+    if rows and MIN_GAP <= MIDNIGHT - last_end < 120:
+        _insert_row(rows, len(rows), (last_end, MIDNIGHT))
+        return
     start = min(last_end + (60 if rows else 0), MIDNIGHT - 60)
     celsius = rows[-1]["celsius"] if rows else 20.0
     rows.append(_row(Period(start, min(start + 120, MIDNIGHT), celsius)))
+
+
+def _insert_row(rows: list[dict], index: int, gap: tuple[int, int]) -> None:
+    """Add a period at rows[index], centred in this gap.
+
+    It lasts up to 2 hours, and at most a third of the gap, in steps of 15 minutes.
+    """
+    length = max(15, min(120, (gap[1] - gap[0]) // 3 // 15 * 15))
+    start = (sum(gap) - length) // 2 // 15 * 15
+    celsius = rows[max(index - 1, 0)]["celsius"]  # the one before, if any
+    period = Period(start, start + length, celsius)
+    rows.insert(index, _row(period))
 
 
 def _remove_row(rows: list[dict], row_id: int) -> None:
@@ -363,14 +384,39 @@ def _temperature(label: str, key: str, value: float, **options) -> float:
     )
 
 
+def _insert_button(rows: list[dict], index: int) -> None:
+    """A button to add a period before rows[index], if there is room for one."""
+    if index:
+        before, after = (_periods([row])[0] for row in rows[index - 1 : index + 1])
+        gap = (before.end, after.start)
+    else:
+        gap = (0, _periods(rows)[0].start)  # from midnight to the earliest period
+    if gap[1] - gap[0] < MIN_GAP:
+        return
+    st.button(
+        f"Add between {format_time(gap[0])} and {format_time(gap[1])}",
+        key=f"insert-{rows[index]['id']}",
+        icon=":material/add:",
+        on_click=_insert_row,
+        args=(rows, index, gap),
+    )
+
+
 def _period_editor(kind: str, draft: dict) -> None:
+    # Take in every edited time first, as the insert buttons look at the next row.
     for row in draft[kind]:
+        for edge in ("start", "end"):
+            row[edge] = state.setdefault(f"{edge}-{row['id']}", row[edge])
+    for index, row in enumerate(draft[kind]):
+        _insert_button(draft[kind], index)
         with st.container(horizontal=True, vertical_alignment="bottom"):
             for edge, label in (("start", "From"), ("end", "To")):
-                key = f"{edge}-{row['id']}"
-                state.setdefault(key, row[edge])
                 row[edge] = st.time_input(
-                    label, key=key, step=900, width=130, required=True
+                    label,
+                    key=f"{edge}-{row['id']}",
+                    step=900,
+                    width=130,
+                    required=True,
                 )
             row["celsius"] = _temperature(
                 "°C", f"celsius-{row['id']}", row["celsius"], width=150
@@ -383,8 +429,11 @@ def _period_editor(kind: str, draft: dict) -> None:
             )
     if not draft[kind]:
         st.write("No heating periods.")
+    label, last_end = "Add heating period", _last_end(draft[kind])
+    if draft[kind] and MIDNIGHT - last_end >= MIN_GAP:
+        label = f"Add between {format_time(last_end)} and {format_time(MIDNIGHT)}"
     st.button(
-        "Add heating period",
+        label,
         key=f"add-{kind}",
         icon=":material/add:",
         on_click=_add_row,

@@ -425,6 +425,78 @@ def test_edits_reach_the_saved_plan(run):
     assert saved()["a"].background == 10.0
 
 
+def test_period_can_be_added_between_two_others(run):
+    evening = [
+        {"start": 1020, "value": {"target": 21}},
+        {"start": 1320, "value": {"target": 7}},
+    ]
+    week = {day: DAY + evening for day in DAYS}
+    at = open_room(run, FakeClient([replace(t, schedule=week) for t in HOME]))
+    # An edit to the later period must show in the button at once.
+    at.time_input[2].set_value(time(16, 0))
+    check(at.run())
+    check(button(at, "Add between 08:00 and 16:00").click().run())
+    assert [t.value.hour for t in at.time_input[:6]] == [6, 8, 11, 13, 16, 22]
+    check(button(at, SAVE).click().run())
+    assert saved()["a"].weekday == [
+        Period(360, 480, 20.0), Period(660, 780, 20.0), Period(960, 1320, 21.0),
+    ]  # fmt: skip
+
+
+def test_period_can_be_added_before_the_first(run):
+    at = open_room(run, FakeClient(HOME))
+    widget(at, "number_input", "celsius").set_value(21.5)
+    at.time_input[0].set_value(time(7, 0))
+    check(at.run())
+    check(button(at, "Add between 00:00 and 07:00").click().run())
+    check(button(at, SAVE).click().run())
+    assert saved()["a"].weekday == [Period(150, 270, 21.5), Period(420, 480, 21.5)]
+
+
+@pytest.mark.parametrize("gap", [(480, 525), (490, 540), (485, 1015), (0, 1439)])
+def test_inserted_period_stays_inside_the_gap(monkeypatch, gap):
+    monkeypatch.setattr(schedule_page, "_row", lambda period: period)
+    rows = [{"celsius": 20.0}, {}]
+    schedule_page._insert_row(rows, 1, gap)
+    assert gap[0] < rows[1].start < rows[1].end < gap[1]
+    assert rows[1].end - rows[1].start <= 120
+
+
+@pytest.mark.parametrize(
+    "end, label, added",
+    [
+        (time(8), "Add between 08:00 and 00:00", (time(9), time(11))),
+        (time(23), "Add between 23:00 and 00:00", (time(23, 15), time(23, 30))),
+        (time(0), "Add heating period", None),  # no room after it
+    ],
+)
+def test_last_add_button_names_the_time_left(run, end, label, added):
+    at = open_room(run, FakeClient(HOME))
+    at.time_input[1].set_value(end)
+    check(at.run())
+    assert widget(at, "button", "add-weekday").label == label
+    if added:
+        check(widget(at, "button", "add-weekday").click().run())
+        assert (at.time_input[2].value, at.time_input[3].value) == added
+
+
+def test_add_button_without_any_periods(run):
+    at = open_room(run, FakeClient(HOME))
+    check(widget(at, "button", "remove-").click().run())
+    assert widget(at, "button", "add-weekday").label == "Add heating period"
+
+
+def test_no_insert_button_without_room_for_a_period(run):
+    later = [
+        {"start": 510, "value": {"target": 21}},
+        {"start": 600, "value": {"target": 7}},
+    ]
+    early = [{"start": 30, "value": {"target": 20}}, DAY[1]]  # from 00:30
+    week = {day: early + later for day in DAYS}
+    at = open_room(run, FakeClient([replace(t, schedule=week) for t in HOME]))
+    assert not [b for b in at.button if b.key and b.key.startswith("insert-")]
+
+
 def test_holiday_switch_is_per_room(run):
     client = FakeClient(HOME)
     at = open_room(run, client)
