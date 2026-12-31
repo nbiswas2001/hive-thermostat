@@ -29,6 +29,25 @@ BOOST_MINUTES = (15, 30, 60, 120, 180)
 BOOST_CELSIUS = 21.0  # what a boost heats to, unless changed on the card
 MODE_LABELS = {Mode.SCHEDULE: "Schedule", Mode.MANUAL: "Manual", Mode.OFF: "Off"}
 
+# Streamlit has no theme setting for this. The tint is see-through, so it suits the
+# light and dark themes. Main actions (type="primary") keep their solid colour.
+BUTTON_STYLE = """<style>
+[data-testid="stBaseButton-secondary"], [data-testid="stPopoverButton"] {
+    background-color: rgba(13, 148, 136, .15);
+    border-color: rgba(13, 148, 136, .45);
+}
+[data-testid="stBaseButton-secondary"]:hover:enabled,
+[data-testid="stPopoverButton"]:hover:enabled {
+    background-color: rgba(13, 148, 136, .28);
+}
+[data-testid="stBaseButton-secondary"]:disabled,
+[data-testid="stBaseButton-primary"]:disabled,
+[data-testid="stPopoverButton"]:disabled {
+    background-color: rgba(13, 148, 136, .06);
+    border-color: rgba(13, 148, 136, .15);
+}
+</style>"""
+
 state = st.session_state
 
 
@@ -388,6 +407,7 @@ def _sign_out(client: HiveClient) -> None:
 
 def main() -> None:
     st.set_page_config("Hive heating", ":material/thermostat:", layout="wide")
+    st.html(BUTTON_STYLE)
     if st.get_option("server.address") not in ("localhost", "127.0.0.1"):
         # Without this, anyone on the network could control the heating.
         st.error("For safety, this app only runs on this computer. Use run.bat.")

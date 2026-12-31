@@ -26,6 +26,7 @@ Last updated: 2026-12-31
 | R18 | All and every room have a button to cancel unsaved changes (user, 2026-12-27) | Built |
 | R19 | A heating period can easily be added in the middle of the day, not only at the end (user, 2026-12-28) | Built |
 | R20 | Below all the thermostats on the Thermostats screen, four buttons act on every thermostat, including the main one: Off, Schedule, Boost 1H and Boost 2H (user, 2026-12-31) | Built; not yet confirmed on real thermostats |
+| R21 | All buttons have a suitable light background, so that they stand out as buttons (user, 2026-12-31) | Built |
 
 ## Structure
 
@@ -82,6 +83,8 @@ Last updated: 2026-12-31
   not be changed is named in an error message. The buttons are locked if every thermostat is offline.
 - Locks the controls of an offline thermostat, and the target of one that is off.
 - Warns at 20% battery or below.
+- Buttons have a light teal background, fainter when they can't be used. The main action, such as
+  Save or Send to Hive, is solid red. Choices, such as the mode, are red only when selected.
 - Has Refresh and Sign out buttons. Signing out also forgets this trusted device, so the next
   sign-in needs an SMS code.
 
@@ -133,6 +136,7 @@ Numbers are not reused; D22 and D26 were about groups, which were removed.
 | D42 | A period added between two others, or before the first, is centred in the gap, lasts up to 2 hours (at most a third of the gap) and copies the temperature of the one before (or of the first). No button for gaps under 45 minutes | Valid straight away, and in time order; only the times may need adjusting (R19) |
 | D43 | Boost 1H and Boost 2H heat every thermostat to 21° (within its limits), the same starting value as a card's own boost | The buttons ask for no temperature. One value for all means the main thermostat asks for as much as any boosted room |
 | D44 | The buttons for all thermostats change the main one first, but last for Off. An offline thermostat does not stop the others; a lost connection does | The boiler is on before the rooms and off after them, and most thermostats still get the change (as D37) |
+| D45 | Tint the buttons with a small style rule in `app.py`, using a see-through teal | Streamlit has no theme setting for button backgrounds. See-through suits both light and dark themes, and teal is not used for status or selection. The rule relies on Streamlit's internal names, so check it after an upgrade; if they change, the buttons only lose the tint |
 
 ## Known limitations
 

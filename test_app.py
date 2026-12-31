@@ -432,14 +432,19 @@ def test_main_thermostat_shows_contributing_rooms(run):
     assert "Lounge 06:00–08:00" in sunday and "09:00:" not in sunday
 
 
+def bars(at):
+    """The schedule bars: all the HTML except the button style."""
+    html = [h.proto.body for h in at.get("html")]
+    return [body for body in html if not body.startswith("<style>")]
+
+
 def test_every_part_of_every_bar_shows_its_temperature(run):
     at = open_room(run, FakeClient(HOME))
-    bars = [h.proto.body for h in at.get("html")]
-    assert len(bars) == 3  # weekday, weekend, holiday
-    for bar in bars:
+    assert len(bars(at)) == 3  # weekday, weekend, holiday
+    for bar in bars(at):
         assert re.findall(r">([\d.]+)°<", bar) == ["20", "7", "7"]
     check(widget(at, "button", "remove-").click().run())
-    assert re.findall(r">([\d.]+)°<", at.get("html")[0].proto.body) == ["7"]
+    assert re.findall(r">([\d.]+)°<", bars(at)[0]) == ["7"]
     choose(at, "m")
     bar = next(h.proto.body for h in at.get("html") if "Boiler" in h.proto.body)
     assert re.findall(r">([\d.]+)°<", bar) == ["7", "20", "7"] * 3

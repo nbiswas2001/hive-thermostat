@@ -1356,6 +1356,11 @@ body .markdown-body
 <td>Below all the thermostats on the Thermostats screen, four buttons act on every thermostat, including the main one: Off, Schedule, Boost 1H and Boost 2H (user, 2026-12-31)</td>
 <td>Built; not yet confirmed on real thermostats</td>
 </tr>
+<tr>
+<td>R21</td>
+<td>All buttons have a suitable light background, so that they stand out as buttons (user, 2026-12-31)</td>
+<td>Built</td>
+</tr>
 </tbody>
 </table>
 <h2 id="structure">Structure<a class="headerlink" href="#structure" title="Permanent link"></a></h2>
@@ -1458,6 +1463,8 @@ body .markdown-body
   not be changed is named in an error message. The buttons are locked if every thermostat is offline.</li>
 <li>Locks the controls of an offline thermostat, and the target of one that is off.</li>
 <li>Warns at 20% battery or below.</li>
+<li>Buttons have a light teal background, fainter when they can&rsquo;t be used. The main action, such as
+  Save or Send to Hive, is solid red. Choices, such as the mode, are red only when selected.</li>
 <li>Has Refresh and Sign out buttons. Signing out also forgets this trusted device, so the next
   sign-in needs an SMS code.</li>
 </ul>
@@ -1681,6 +1688,11 @@ body .markdown-body
 <td>D44</td>
 <td>The buttons for all thermostats change the main one first, but last for Off. An offline thermostat does not stop the others; a lost connection does</td>
 <td>The boiler is on before the rooms and off after them, and most thermostats still get the change (as D37)</td>
+</tr>
+<tr>
+<td>D45</td>
+<td>Tint the buttons with a small style rule in <code>app.py</code>, using a see-through teal</td>
+<td>Streamlit has no theme setting for button backgrounds. See-through suits both light and dark themes, and teal is not used for status or selection. The rule relies on Streamlit&rsquo;s internal names, so check it after an upgrade; if they change, the buttons only lose the tint</td>
 </tr>
 </tbody>
 </table>
