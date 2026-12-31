@@ -1245,7 +1245,7 @@ body .markdown-body
   }
 }
 </style><title>DESIGN</title></head><body data-theme="auto"><article class="markdown-body"><h1 id="hive-thermostat-app-design">Hive thermostat app: design<a class="headerlink" href="#hive-thermostat-app-design" title="Permanent link"></a></h1>
-<p>Last updated: 2026-12-27</p>
+<p>Last updated: 2026-12-31</p>
 <h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link"></a></h2>
 <table>
 <thead>
@@ -1346,6 +1346,16 @@ body .markdown-body
 <td>All and every room have a button to cancel unsaved changes (user, 2026-12-27)</td>
 <td>Built</td>
 </tr>
+<tr>
+<td>R19</td>
+<td>A heating period can easily be added in the middle of the day, not only at the end (user, 2026-12-28)</td>
+<td>Built</td>
+</tr>
+<tr>
+<td>R20</td>
+<td>Below all the thermostats on the Thermostats screen, four buttons act on every thermostat, including the main one: Off, Schedule, Boost 1H and Boost 2H (user, 2026-12-31)</td>
+<td>Built; not yet confirmed on real thermostats</td>
+</tr>
 </tbody>
 </table>
 <h2 id="structure">Structure<a class="headerlink" href="#structure" title="Permanent link"></a></h2>
@@ -1428,6 +1438,9 @@ body .markdown-body
   periods (from, to, temperature) and the temperature outside them. &ldquo;Save&rdquo; stores
   them in the app only. Choosing the main thermostat shows its schedule, as it will be once
   everything is sent, without any way to edit it.</li>
+<li><strong>Adding a period:</strong> an &ldquo;Add between 08:00 and 17:00&rdquo; button sits between two periods, and
+  one such as &ldquo;Add between 00:00 and 06:00&rdquo; before the first, where there is room. The last button, such as &ldquo;Add between 22:00 and 00:00&rdquo;, adds one after the last
+  period. It says &ldquo;Add heating period&rdquo; if there are no periods, or no room after the last.</li>
 <li><strong>All</strong> (first on the Schedules screen) has the same editor. Saving it copies its schedules to
   every room&rsquo;s saved schedule. It first asks for
   confirmation. All also lists the rooms that now differ from it, and can turn Holiday on or off
@@ -1439,7 +1452,10 @@ body .markdown-body
   when there is nothing to send.</li>
 <li><strong>Thermostats screen:</strong> the main thermostat first, then rooms by name. Each card has status,
   current and target temperature, mode, a new target with a Set button, and boost.
-  The main one has no controls, except to put it back on schedule if it is in another mode.</li>
+  The main one&rsquo;s card has no controls, except to put it back on schedule if it is in another mode.</li>
+<li><strong>All thermostats</strong> (below the cards) has four buttons: Off, Schedule, Boost 1H and Boost 2H. Each acts
+  at once on every thermostat, including the main one. Boost heats to 21°. Any thermostat that could
+  not be changed is named in an error message. The buttons are locked if every thermostat is offline.</li>
 <li>Locks the controls of an offline thermostat, and the target of one that is off.</li>
 <li>Warns at 20% battery or below.</li>
 <li>Has Refresh and Sign out buttons. Signing out also forgets this trusted device, so the next
@@ -1651,6 +1667,21 @@ body .markdown-body
 <td>The warning for All is a confirmation naming the rooms, shown before anything is saved</td>
 <td>It can still be cancelled, and saving All can&rsquo;t be undone (R17). All&rsquo;s holiday switch doesn&rsquo;t ask, as it overwrites no schedules</td>
 </tr>
+<tr>
+<td>D42</td>
+<td>A period added between two others, or before the first, is centred in the gap, lasts up to 2 hours (at most a third of the gap) and copies the temperature of the one before (or of the first). No button for gaps under 45 minutes</td>
+<td>Valid straight away, and in time order; only the times may need adjusting (R19)</td>
+</tr>
+<tr>
+<td>D43</td>
+<td>Boost 1H and Boost 2H heat every thermostat to 21° (within its limits), the same starting value as a card&rsquo;s own boost</td>
+<td>The buttons ask for no temperature. One value for all means the main thermostat asks for as much as any boosted room</td>
+</tr>
+<tr>
+<td>D44</td>
+<td>The buttons for all thermostats change the main one first, but last for Off. An offline thermostat does not stop the others; a lost connection does</td>
+<td>The boiler is on before the rooms and off after them, and most thermostats still get the change (as D37)</td>
+</tr>
 </tbody>
 </table>
 <h2 id="known-limitations">Known limitations<a class="headerlink" href="#known-limitations" title="Permanent link"></a></h2>
@@ -1658,7 +1689,9 @@ body .markdown-body
 <li>Sending replaces the schedules in Hive, including any changed in the Hive app since. Saving All
   replaces every room&rsquo;s saved schedule. There is no undo.</li>
 <li>R11 is about schedules. A room that is boosted, in Manual mode, or given a temporary target can
-  ask for heat while the main thermostat is off.</li>
+  ask for heat while the main thermostat is off. This includes a room that the Off button for all
+  thermostats could not reach.</li>
+<li>Boost 1H and Boost 2H lower the target of a room that is already set above 21°, until the boost ends.</li>
 <li>The main thermostat also measures its own room. If that room is already at the target, the
   boiler may stay off while another room is still cold, unless Hive&rsquo;s own heat-on-demand applies.</li>
 <li>A schedule changed in the Hive app does not update the main one until Send to Hive is pressed. The
@@ -1670,7 +1703,7 @@ body .markdown-body
 </ul>
 <h2 id="verification">Verification<a class="headerlink" href="#verification" title="Permanent link"></a></h2>
 <ul>
-<li>Offline tests cover the client and the UI.</li>
+<li>Offline tests cover the client and the UI, including the buttons for all thermostats (R20).</li>
 <li>The UI was clicked through in Edge with a fake account and made-up rooms: sign-in, SMS
   code, boost, saving a room and All (confirming and cancelling), cancelling changes, Send to Hive,
   and the main thermostat&rsquo;s page.</li>
@@ -1680,7 +1713,7 @@ body .markdown-body
   accepted it (HTTP 200) and the schedule was unchanged. Hive did drop that valve&rsquo;s
   <code>scheduleOverride</code> field, previously <code>False</code>; the app does not use it.</li>
 <li><strong>Not yet checked with the real account:</strong> sending a <em>different</em> schedule, other changes
-  (target, mode, boost), and signing in through the UI.</li>
+  (target, mode, boost, and the buttons for all thermostats), and signing in through the UI.</li>
 </ul>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link"></a></h2>
 <ol>

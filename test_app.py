@@ -17,6 +17,7 @@ from hive_client import LoginResult, Mode, Thermostat
 from schedules import DAYS, Period, PlanStore, day_periods
 
 SEND = "Send to Hive"
+EVERYTHING = ["Off", "Schedule", "Boost 1H", "Boost 2H"]  # act on all thermostats
 APP = str(Path(__file__).with_name("app.py"))
 
 LOUNGE = Thermostat(
@@ -114,7 +115,7 @@ def widget(at, kind, key_start):
 
 def test_main_thermostat_first_and_offline_locked(run):
     at = run(FakeClient([LOUNGE, ATTIC, MAIN]))
-    assert [s.value for s in at.subheader] == ["Main", "Attic", "Lounge"]
+    assert [s.value for s in at.subheader] == ["Main", "Attic", "Lounge", "All thermostats"]
     assert widget(at, "button", "set-o").disabled
     assert widget(at, "number_input", "target-o").disabled
     assert not widget(at, "button", "set-a").disabled
@@ -124,7 +125,7 @@ def test_main_thermostat_can_only_be_put_back_on_schedule(run):
     client = FakeClient([MAIN])
     at = run(client)
     assert not at.number_input and not at.selectbox
-    assert [b.label for b in at.button] == ["Refresh", SEND, "Sign out"]
+    assert [b.label for b in at.button] == ["Refresh", SEND, "Sign out", *EVERYTHING]
     client = FakeClient([replace(MAIN, mode=Mode.OFF)])
     at = run(client)
     check(widget(at, "button", "schedule-m").click().run())
@@ -158,6 +159,68 @@ def test_boost_start_and_stop(run):
     check(widget(at, "button", "boost-a").click().run())
     check(widget(at, "button", "stop-a").click().run())
     assert client.calls == [("boost", "a", 60, 22.0), ("cancel", "a")]
+
+
+@pytest.mark.parametrize(
+    "label, calls",
+    [  # the boiler comes on first and goes off last
+        ("Off", [("mode", "a", Mode.OFF), ("mode", "m", Mode.OFF)]),
+        ("Schedule", [("mode", "m", Mode.SCHEDULE), ("mode", "a", Mode.SCHEDULE)]),
+        ("Boost 1H", [("boost", "m", 60, 21.0), ("boost", "a", 60, 21.0)]),
+        ("Boost 2H", [("boost", "m", 120, 21.0), ("boost", "a", 120, 21.0)]),
+    ],
+)
+def test_buttons_for_all_thermostats(run, label, calls):
+    client = FakeClient([LOUNGE, MAIN])
+    at = run(client)
+    assert [b.label for b in at.button][-4:] == EVERYTHING
+    check(button(at, label).click().run())
+    assert client.calls == calls
+    assert client.fetches == 2 and not at.error
+
+
+def test_all_buttons_carry_on_past_an_offline_thermostat(run):
+    client = FakeClient([LOUNGE, ATTIC, MAIN])
+    at = run(client)
+    real = client.set_mode
+
+    def refuse_offline(t, mode):
+        if not t.online:
+            raise hc.HiveError(f"{t.name} is offline.")
+        real(t, mode)
+
+    client.set_mode = refuse_offline
+    check(button(at, "Off").click().run())
+    assert [c[1] for c in client.calls] == ["a", "m"]
+    assert at.error[0].value == "Not every thermostat was changed. Attic is offline."
+
+
+def test_all_buttons_stop_when_the_connection_is_lost(run):
+    client = FakeClient([LOUNGE, MAIN])
+    at = run(client)
+    client.fail = hc.HiveConnectionError("Could not reach Hive.")
+    check(button(at, "Off").click().run())
+    assert len(client.calls) == 1
+    assert "Not every thermostat" in at.error[0].value
+
+
+def test_all_buttons_return_to_login_when_sign_in_expires(run):
+    client = FakeClient([LOUNGE, MAIN])
+    at = run(client)
+
+    def expired(t, mode):
+        client.calls.append(t.id)
+        client.is_signed_in = False
+        raise hc.HiveReauthRequired("Your Hive sign-in has expired.")
+
+    client.set_mode = expired
+    check(button(at, "Off").click().run())
+    assert client.calls == ["a"] and at.text_input(key="email")
+
+
+def test_all_buttons_are_locked_when_everything_is_offline(run):
+    at = run(FakeClient([ATTIC]))
+    assert all(button(at, label).disabled for label in EVERYTHING)
 
 
 def test_failed_change_is_reported_and_controls_reset(run):

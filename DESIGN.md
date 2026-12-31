@@ -1,6 +1,6 @@
 # Hive thermostat app: design
 
-Last updated: 2026-12-28
+Last updated: 2026-12-31
 
 ## Requirements
 
@@ -25,6 +25,7 @@ Last updated: 2026-12-28
 | R17 | Warn when All is saved (user, 2026-12-27) | Built |
 | R18 | All and every room have a button to cancel unsaved changes (user, 2026-12-27) | Built |
 | R19 | A heating period can easily be added in the middle of the day, not only at the end (user, 2026-12-28) | Built |
+| R20 | Below all the thermostats on the Thermostats screen, four buttons act on every thermostat, including the main one: Off, Schedule, Boost 1H and Boost 2H (user, 2026-12-31) | Built; not yet confirmed on real thermostats |
 
 ## Structure
 
@@ -75,7 +76,10 @@ Last updated: 2026-12-28
   when there is nothing to send.
 - **Thermostats screen:** the main thermostat first, then rooms by name. Each card has status,
   current and target temperature, mode, a new target with a Set button, and boost.
-  The main one has no controls, except to put it back on schedule if it is in another mode.
+  The main one's card has no controls, except to put it back on schedule if it is in another mode.
+- **All thermostats** (below the cards) has four buttons: Off, Schedule, Boost 1H and Boost 2H. Each acts
+  at once on every thermostat, including the main one. Boost heats to 21°. Any thermostat that could
+  not be changed is named in an error message. The buttons are locked if every thermostat is offline.
 - Locks the controls of an offline thermostat, and the target of one that is off.
 - Warns at 20% battery or below.
 - Has Refresh and Sign out buttons. Signing out also forgets this trusted device, so the next
@@ -127,13 +131,17 @@ Numbers are not reused; D22 and D26 were about groups, which were removed.
 | D40 | Send to Hive sends saved schedules only, not unsaved edits | The editor says when there are unsaved changes |
 | D41 | The warning for All is a confirmation naming the rooms, shown before anything is saved | It can still be cancelled, and saving All can't be undone (R17). All's holiday switch doesn't ask, as it overwrites no schedules |
 | D42 | A period added between two others, or before the first, is centred in the gap, lasts up to 2 hours (at most a third of the gap) and copies the temperature of the one before (or of the first). No button for gaps under 45 minutes | Valid straight away, and in time order; only the times may need adjusting (R19) |
+| D43 | Boost 1H and Boost 2H heat every thermostat to 21° (within its limits), the same starting value as a card's own boost | The buttons ask for no temperature. One value for all means the main thermostat asks for as much as any boosted room |
+| D44 | The buttons for all thermostats change the main one first, but last for Off. An offline thermostat does not stop the others; a lost connection does | The boiler is on before the rooms and off after them, and most thermostats still get the change (as D37) |
 
 ## Known limitations
 
 - Sending replaces the schedules in Hive, including any changed in the Hive app since. Saving All
   replaces every room's saved schedule. There is no undo.
 - R11 is about schedules. A room that is boosted, in Manual mode, or given a temporary target can
-  ask for heat while the main thermostat is off.
+  ask for heat while the main thermostat is off. This includes a room that the Off button for all
+  thermostats could not reach.
+- Boost 1H and Boost 2H lower the target of a room that is already set above 21°, until the boost ends.
 - The main thermostat also measures its own room. If that room is already at the target, the
   boiler may stay off while another room is still cold, unless Hive's own heat-on-demand applies.
 - A schedule changed in the Hive app does not update the main one until Send to Hive is pressed. The
@@ -145,7 +153,7 @@ Numbers are not reused; D22 and D26 were about groups, which were removed.
 
 ## Verification
 
-- Offline tests cover the client and the UI.
+- Offline tests cover the client and the UI, including the buttons for all thermostats (R20).
 - The UI was clicked through in Edge with a fake account and made-up rooms: sign-in, SMS
   code, boost, saving a room and All (confirming and cancelling), cancelling changes, Send to Hive,
   and the main thermostat's page.
@@ -155,7 +163,7 @@ Numbers are not reused; D22 and D26 were about groups, which were removed.
   accepted it (HTTP 200) and the schedule was unchanged. Hive did drop that valve's
   `scheduleOverride` field, previously `False`; the app does not use it.
 - **Not yet checked with the real account:** sending a *different* schedule, other changes
-  (target, mode, boost), and signing in through the UI.
+  (target, mode, boost, and the buttons for all thermostats), and signing in through the UI.
 
 ## Next steps
 

@@ -13,6 +13,7 @@ import streamlit as st
 from hive_client import (
     TEMPERATURE_STEP,
     HiveClient,
+    HiveConnectionError,
     HiveError,
     HiveReauthRequired,
     LoginResult,
@@ -25,6 +26,7 @@ POLL_S = 60
 SETTLE_S = 1  # pause after a change, so Hive reports the new state
 LOW_BATTERY = 20
 BOOST_MINUTES = (15, 30, 60, 120, 180)
+BOOST_CELSIUS = 21.0  # what a boost heats to, unless changed on the card
 MODE_LABELS = {Mode.SCHEDULE: "Schedule", Mode.MANUAL: "Manual", Mode.OFF: "Off"}
 
 state = st.session_state
@@ -103,13 +105,46 @@ def _apply(message: str, action: Callable[[], None]) -> None:
     except HiveReauthRequired:
         pass  # the page shows the sign-in form on this same rerun
     except (HiveError, ValueError) as err:
-        state.action_error = str(err)
+        state.action_error = f"That change was not made. {err}"
     else:
         state.pop("action_error", None)
         state.toast = message
         time.sleep(SETTLE_S)
+    _reset_controls()
+
+
+def _reset_controls() -> None:
+    """Reload from Hive on this rerun, and rebuild every control from the answer."""
     state.pop("fetched_at", None)
     state.generation = state.get("generation", 0) + 1
+
+
+def _apply_to_all(
+    message: str, action: Callable[[Thermostat], None], thermostats: list[Thermostat]
+) -> None:
+    """Change every thermostat, in the order given.
+
+    One failing, for example because it is offline, does not stop the others.
+    """
+    state.pop("action_error", None)
+    problems = []
+    for t in thermostats:
+        try:
+            action(t)
+        except HiveReauthRequired:
+            _reset_controls()
+            return  # the page shows the sign-in form on this same rerun
+        except HiveConnectionError as err:
+            problems.append(str(err))
+            break  # the others would fail too
+        except (HiveError, ValueError) as err:
+            problems.append(str(err))
+    if problems:
+        state.action_error = f"Not every thermostat was changed. {' '.join(problems)}"
+    else:
+        state.toast = message
+    time.sleep(SETTLE_S)
+    _reset_controls()
 
 
 def _load(client: HiveClient) -> list[Thermostat] | None:
@@ -262,12 +297,40 @@ def _boost(client: HiveClient, t: Thermostat, prefix: str) -> None:
             "Heat to (°C)",
             min_value=t.min_temperature,
             max_value=t.max_temperature,
-            value=_starting_value(t, 21.0),
+            value=_starting_value(t, BOOST_CELSIUS),
             step=TEMPERATURE_STEP,
             format="%.1f",
             key=heat_key,
         )
         st.button("Start boost", key=f"boost-{prefix}", type="primary", on_click=start)
+
+
+def _all_controls(client: HiveClient, ordered: list[Thermostat]) -> None:
+    """Buttons that act on every thermostat. `ordered` has the main one first."""
+
+    def boost(minutes: int) -> Callable[[Thermostat], None]:
+        return lambda t: client.start_boost(
+            t, minutes, _starting_value(t, BOOST_CELSIUS)
+        )
+
+    # The boiler is switched on before the rooms, and off after them.
+    buttons = (
+        ("Off", lambda t: client.set_mode(t, Mode.OFF), ordered[::-1]),
+        ("Schedule", lambda t: client.set_mode(t, Mode.SCHEDULE), ordered),
+        ("Boost 1H", boost(60), ordered),
+        ("Boost 2H", boost(120), ordered),
+    )
+    st.subheader("All thermostats", anchor=False)
+    with st.container(horizontal=True):
+        for label, action, thermostats in buttons:
+            st.button(
+                label,
+                key=f"everything-{label}",
+                on_click=_apply_to_all,
+                args=(f"All thermostats: {label}", action, thermostats),
+                disabled=not any(t.online for t in ordered),
+            )
+    st.caption(f"Includes the main thermostat. Boost heats to {BOOST_CELSIUS:g}°.")
 
 
 def _load_or_sign_in(client: HiveClient) -> list[Thermostat] | None:
@@ -287,7 +350,7 @@ def _load_and_report(client: HiveClient) -> list[Thermostat]:
     if message := state.pop("toast", None):
         st.toast(message)
     if error := state.get("action_error"):
-        st.error(f"That change was not made. {error}")
+        st.error(error)
     if error := state.get("fetch_error"):
         st.warning(f"Could not update. {error} Retrying every minute.")
     if thermostats is None:
@@ -309,6 +372,7 @@ def dashboard(client: HiveClient) -> None:
         for column, thermostat in zip(st.columns(3), ordered[start : start + 3]):
             with column:
                 _card(client, thermostat)
+    _all_controls(client, ordered)
 
 
 def _refresh_now() -> None:
